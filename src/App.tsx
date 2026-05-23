@@ -5,7 +5,7 @@
 
 import React, { useState, useMemo, useRef, useEffect } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { OrbitControls, PerspectiveCamera, Grid, Environment, ContactShadows, Html, useHelper } from "@react-three/drei";
+import { OrbitControls, PerspectiveCamera, Grid, ContactShadows, Html, useHelper, Loader, Environment } from "@react-three/drei";
 import * as THREE from "three";
 import { motion, AnimatePresence } from "motion/react";
 import { Camera, Copy, RotateCcw, Monitor, Info, Layers, Maximize, Smartphone } from "lucide-react";
@@ -46,8 +46,8 @@ const BODY_PARTS = [
 
 // 3D Subject Component - Realistic 8-Head Proportions
 function Subject() {
-  const skinColor = "#d1d5db";
-  const clothColor = "#1e293b";
+  const skinColor = "#e2e8f0";
+  const clothColor = "#334155";
 
   return (
     <group position={[0, 0, 0]}>
@@ -56,18 +56,18 @@ function Subject() {
         {/* Head */}
         <mesh position={[0, 0.4 * A, 0]} castShadow>
           <sphereGeometry args={[0.35 * A, 20, 20]} />
-          <meshStandardMaterial color={skinColor} />
+          <meshStandardMaterial color={skinColor} roughness={0.4} />
         </mesh>
         
         {/* Eyes (Prominent) */}
         <group position={[0, 0.45 * A, 0.3 * A]}>
           <mesh position={[0.12 * A, 0, 0]}>
             <sphereGeometry args={[0.04 * A, 12, 12]} />
-            <meshStandardMaterial color="#000000" />
+            <meshStandardMaterial color="#000000" roughness={0.1} />
           </mesh>
           <mesh position={[-0.12 * A, 0, 0]}>
             <sphereGeometry args={[0.04 * A, 12, 12]} />
-            <meshStandardMaterial color="#000000" />
+            <meshStandardMaterial color="#000000" roughness={0.1} />
           </mesh>
         </group>
 
@@ -88,12 +88,12 @@ function Subject() {
         {/* Middle Torso / Belly */}
         <mesh position={[0, 1.4 * A, 0]} castShadow>
           <boxGeometry args={[1.2 * A, 0.7 * A, 0.5 * A]} />
-          <meshStandardMaterial color={clothColor} />
+          <meshStandardMaterial color={clothColor} roughness={0.5} />
         </mesh>
         {/* Pelvis/Hips (Waist area) */}
         <mesh position={[0, 0.6 * A, 0]} castShadow>
           <boxGeometry args={[1.25 * A, 0.9 * A, 0.55 * A]} />
-          <meshStandardMaterial color="#0f172a" />
+          <meshStandardMaterial color="#2d3748" roughness={0.5} />
         </mesh>
       </group>
 
@@ -103,13 +103,13 @@ function Subject() {
           {/* Upper Arm */}
           <mesh position={[0, -0.75 * A, 0]} castShadow>
             <capsuleGeometry args={[0.18 * A, 1.5 * A, 4, 8]} />
-            <meshStandardMaterial color={clothColor} />
+            <meshStandardMaterial color={clothColor} roughness={0.5} />
           </mesh>
           {/* Lower Arm + Hand */}
           <group position={[0, -1.5 * A, 0]}>
             <mesh position={[0, -0.75 * A, 0]} castShadow>
               <capsuleGeometry args={[0.15 * A, 1.5 * A, 4, 8]} />
-              <meshStandardMaterial color={skinColor} />
+              <meshStandardMaterial color={skinColor} roughness={0.4} />
             </mesh>
           </group>
         </group>
@@ -121,18 +121,18 @@ function Subject() {
           {/* Thigh (2A) */}
           <mesh position={[0, -1 * A, 0]} castShadow>
             <capsuleGeometry args={[0.25 * A, 2 * A, 4, 8]} />
-            <meshStandardMaterial color="#0f172a" />
+            <meshStandardMaterial color="#2d3748" roughness={0.5} />
           </mesh>
           {/* Lower Leg (2A) */}
           <group position={[0, -2 * A, 0]}>
             <mesh position={[0, -1 * A, 0]} castShadow>
               <capsuleGeometry args={[0.2 * A, 2 * A, 4, 8]} />
-              <meshStandardMaterial color="#0f172a" />
+              <meshStandardMaterial color="#2d3748" roughness={0.5} />
             </mesh>
             {/* Foot (0.5A) */}
             <mesh position={[0, -2.1 * A, 0.2 * A]} castShadow>
               <boxGeometry args={[0.35 * A, 0.25 * A, 0.8 * A]} />
-              <meshStandardMaterial color="#000000" />
+              <meshStandardMaterial color="#111111" roughness={0.2} />
             </mesh>
           </group>
         </group>
@@ -222,7 +222,20 @@ function SceneStateReporter({ onUpdate, angleRefPart }: { onUpdate: (state: any)
         const hasChest = visibleParts.some(p => p.name === "Chest");
 
         // Logic adjusted to prioritize "Headroom" check to prevent cutting off the top
-        if (hasTop && hasFeet) framing = "Full Shot";
+        if (hasTop && hasFeet) {
+          // Calculate screen height fraction of the subject to distinguish ELS, LS, and FS
+          const tempHead = new THREE.Vector3(0, 8.5 * A, 0).project(camera);
+          const tempFeet = new THREE.Vector3(0, 0.1 * A, 0).project(camera);
+          const screenHeightPercent = Math.abs(tempHead.y - tempFeet.y) / 2;
+          
+          if (screenHeightPercent < 0.22) {
+            framing = "Extreme Long Shot (ELS)";
+          } else if (screenHeightPercent < 0.5) {
+            framing = "Long Shot (LS)";
+          } else {
+            framing = "Full Shot";
+          }
+        }
         else if (hasTop && hasKnees) framing = "Medium Shot";
         else if (hasTop && (hasHips || hasWaist || hasBelly)) framing = "Medium Close-up";
         else if (hasTop && (hasChest || hasHead)) framing = "Close-up";
@@ -260,7 +273,7 @@ export default function App() {
     lowestPart: "Feet"
   });
   
-  const [focalLength, setFocalLength] = useState(35);
+  const [focalLength] = useState(50);
   const [copied, setCopied] = useState(false);
   const [sceneKey, setSceneKey] = useState(0);
   const [visibleRangeMode, setVisibleRangeMode] = useState<'range' | 'above'>('above');
@@ -268,24 +281,9 @@ export default function App() {
   const controlsRef = useRef<any>(null);
 
   const handleReset = () => {
-    setFocalLength(35);
     setSceneKey(prev => prev + 1);
     setAngleRefPart('Head');
     setVisibleRangeMode('above');
-  };
-
-  const handleFocalLengthChange = (f: typeof FOCAL_LENGTHS[0]) => {
-    setFocalLength(f.mm);
-    if (controlsRef.current) {
-      controlsRef.current.minDistance = 0.1;
-      controlsRef.current.maxDistance = 100;
-      const pos = controlsRef.current.object.position;
-      const target = controlsRef.current.target;
-      const direction = new THREE.Vector3().subVectors(pos, target).normalize();
-      const newPos = new THREE.Vector3().addVectors(target, direction.multiplyScalar(f.distance));
-      controlsRef.current.object.position.copy(newPos);
-      controlsRef.current.update();
-    }
   };
 
   // Logic to translate 3D coordinates into descriptive prompts
@@ -329,9 +327,8 @@ export default function App() {
     return { shotSize, angle, position, mm: focalLength, range: rangeOutput };
   }, [cameraState, focalLength, visibleRangeMode]);
 
-  const isFullShot = analysis.shotSize === "Full Shot";
-  const isLongLens = focalLength === 85 || focalLength === 200;
-  const isLocked = isFullShot && isLongLens;
+  const isFullShot = analysis.shotSize === "Full Shot" || analysis.shotSize === "Extreme Long Shot (ELS)" || analysis.shotSize === "Long Shot (LS)";
+  const isLocked = false;
   const isHeadVisible = cameraState.range.includes("Head");
 
   const prevHeadVisible = useRef(isHeadVisible);
@@ -368,29 +365,6 @@ export default function App() {
         </div>
 
         <div className="flex-1 overflow-y-auto p-6 space-y-8">
-          {/* Focal Length Selector */}
-          <section>
-            <h2 className="text-sm font-medium text-gray-400 mb-4 flex items-center gap-2">
-              <Layers size={14} /> Lens Selection (Focal Length)
-            </h2>
-            <div className="grid grid-cols-2 gap-2">
-              {FOCAL_LENGTHS.map((f) => (
-                <button
-                  key={f.mm}
-                  onClick={() => handleFocalLengthChange(f)}
-                  className={`px-4 py-3 rounded-xl border transition-all text-sm flex flex-col items-start gap-1
-                    ${focalLength === f.mm 
-                      ? "bg-blue-600/10 border-blue-500/50 text-blue-400 shadow-[0_0_20px_rgba(59,130,246,0.1)]" 
-                      : "bg-[#111111] border-white/5 text-gray-500 hover:border-white/20"}
-                  `}
-                >
-                  <span className="font-bold text-lg">{f.mm}mm</span>
-                  <span className="text-[10px] uppercase opacity-60 tracking-wider font-semibold">{f.label}</span>
-                </button>
-              ))}
-            </div>
-          </section>
-
           {/* Live Analysis Data */}
           <section className={`rounded-2xl p-5 border transition-all duration-300 ${isLocked ? "bg-black/20 border-white/5 opacity-50 grayscale" : "bg-[#111] border-white/5"} space-y-6`}>
             <h2 className={`text-[10px] font-bold uppercase tracking-widest mb-4 ${isLocked ? "text-gray-700" : "text-gray-500"}`}>Real-time Parameters</h2>
@@ -482,6 +456,13 @@ export default function App() {
 
       {/* Right 3D Viewport */}
       <div className="flex-1 relative bg-[#080808]">
+        <Loader 
+          containerStyles={{ background: 'rgba(0,0,0,0.9)', zIndex: 1000 }}
+          innerStyles={{ borderTop: '2px solid #3b82f6' }}
+          barStyles={{ background: '#3b82f6' }}
+          dataStyles={{ color: '#3b82f6', fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.1em' }}
+          dataInterpolation={(p) => `Loading Scene ${p.toFixed(0)}%`}
+        />
         {/* Viewport UI Overlay */}
         <div className="absolute top-6 left-6 z-20 flex gap-4">
            <div className="bg-black/40 backdrop-blur-md border border-white/10 rounded-full px-4 py-2 flex items-center gap-3 shadow-xl">
@@ -514,56 +495,72 @@ export default function App() {
         </div>
 
         {/* 3D Canvas */}
-        <Canvas key={sceneKey} shadows className="w-full h-full cursor-move">
-          <PerspectiveCamera 
-            makeDefault 
-            fov={FOCAL_LENGTHS.find(f => f.mm === focalLength)?.fov || 45} 
-            position={[5, 1.7, 5]} 
-          />
-          
-          <SceneStateReporter onUpdate={setCameraState} angleRefPart={angleRefPart} />
-          
-          <OrbitControls 
-            ref={controlsRef}
-            enableDamping 
-            dampingFactor={0.05}
-            minDistance={0.5}
-            maxDistance={50}
-            target={[0, 1.75, 0]} // Focus on face
-            makeDefault
-          />
+        <Canvas 
+          key={sceneKey} 
+          shadows 
+          className="w-full h-full cursor-move"
+          gl={{ 
+            antialias: true, 
+            toneMapping: THREE.ACESFilmicToneMapping,
+            outputColorSpace: THREE.SRGBColorSpace 
+          }}
+          dpr={[1, 2]}
+        >
+          <React.Suspense fallback={null}>
+            <PerspectiveCamera 
+              makeDefault 
+              fov={FOCAL_LENGTHS.find(f => f.mm === focalLength)?.fov || 45} 
+              position={[5, 1.7, 5]} 
+            />
+            
+            <SceneStateReporter onUpdate={setCameraState} angleRefPart={angleRefPart} />
+            
+            <OrbitControls 
+              ref={controlsRef}
+              enableDamping 
+              dampingFactor={0.05}
+              minDistance={0.5}
+              maxDistance={50}
+              target={[0, 1.75, 0]} // Focus on face
+              makeDefault
+            />
 
-          <ambientLight intensity={0.5} />
-          <spotLight 
-            position={[10, 10, 10]} 
-            angle={0.15} 
-            penumbra={1} 
-            intensity={1.5} 
-            castShadow 
-          />
-          <pointLight position={[-10, 5, -10]} intensity={0.5} color="#3b82f6" />
-          
-          <Subject />
-          
-          <Grid 
-            infiniteGrid 
-            fadeDistance={25} 
-            sectionThickness={1} 
-            cellSize={1} 
-            sectionSize={5} 
-            sectionColor="#1e293b" 
-            cellColor="#0f172a" 
-          />
-          
-          <ContactShadows 
-            position={[0, 0, 0]} 
-            opacity={0.4} 
-            scale={20} 
-            blur={1.5} 
-            far={10} 
-          />
-          
-          <Environment preset="city" />
+            <ambientLight intensity={0.5} />
+            <hemisphereLight intensity={0.8} color="#ffffff" groundColor="#444444" />
+            <spotLight 
+              position={[10, 10, 10]} 
+              angle={0.15} 
+              penumbra={1} 
+              intensity={2.0} 
+              castShadow 
+              shadow-mapSize={[1024, 1024]}
+            />
+            <pointLight position={[-10, 5, -10]} intensity={1.0} color="#3b82f6" />
+            <directionalLight position={[0, 8, 5]} intensity={1.2} castShadow shadow-mapSize={[1024, 1024]} />
+            <pointLight position={[5, 2, 5]} intensity={0.5} color="#ffffff" />
+            
+            <Subject />
+            
+            <Grid 
+              infiniteGrid 
+              fadeDistance={25} 
+              sectionThickness={1} 
+              cellSize={1} 
+              sectionSize={5} 
+              sectionColor="#1e293b" 
+              cellColor="#0f172a" 
+            />
+            
+            <ContactShadows 
+              position={[0, 0, 0]} 
+              opacity={0.4} 
+              scale={20} 
+              blur={1.5} 
+              far={10} 
+            />
+            
+            <Environment preset="studio" />
+          </React.Suspense>
         </Canvas>
       </div>
     </div>
